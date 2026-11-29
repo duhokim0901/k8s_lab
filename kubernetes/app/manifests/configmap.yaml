@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: board-config, namespace: board}
+data:
+  DB_HOST: "172.18.255.200"    # db-cluster 의 vtgate-external (MetalLB IP)
+  DB_PORT: "3306"
+  DB_NAME: "commerce"
+# DB 크레덴셜(Secret board-db)은 git 에 두지 않음 → SealedSecret(sealed-board-db.yaml)으로 관리 → 매뉴얼 2-2 참고

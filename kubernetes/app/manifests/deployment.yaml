@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: board-app, namespace: board}
+spec:
+  replicas: 2                    # 부하분산 테스트: 2개 이상
+  selector:
+    matchLabels: {app: board-app}
+  template:
+    metadata:
+      labels: {app: board-app, version: v1}
+    spec:
+      containers:
+      - name: app
+        image: ghcr.io/duhokim0901/board-app:latest   # CI 가 kustomization.yaml 의 newTag 로 덮어씀
+        ports: [{name: http, containerPort: 8000}]
+        envFrom:
+        - configMapRef: {name: board-config}
+        - secretRef: {name: board-db}
+        readinessProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 5}
+        livenessProbe: {httpGet: {path: /healthz, port: 8000}, initialDelaySeconds: 10}
+        resources:
+          requests: {cpu: 50m, memory: 96Mi}
+          limits: {memory: 192Mi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: board-app, namespace: board, labels: {app: board-app}}
+spec:
+  selector: {app: board-app}
+  ports: [{name: http, port: 80, targetPort: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: board-app, namespace: board}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app: board-app}}

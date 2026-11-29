@@ -1,0 +1,6 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [namespace.yaml, configmap.yaml, deployment.yaml, istio.yaml, sealed-board-db.yaml]
+images:
+- name: ghcr.io/duhokim0901/board-app
+  newTag: latest                 # GitHub Actions 가 커밋 SHA 로 갱신

@@ -1,0 +1,50 @@
+# 1) 외부 -> 앱: Ingress Gateway (localhost:8080 -> NodePort 30080)
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata: {name: board-gw, namespace: board}
+spec:
+  selector: {istio: ingress}
+  servers:
+  - port: {number: 80, name: http, protocol: HTTP}
+    hosts: ["*"]
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata: {name: board, namespace: board}
+spec:
+  hosts: ["*"]
+  gateways: [board-gw]
+  http:
+  - route:
+    - destination: {host: board-app, port: {number: 80}}
+    timeout: 10s
+    retries: {attempts: 2, perTryTimeout: 4s, retryOn: "5xx,connect-failure"}
+---
+# 2) 파드 간 부하분산 정책
+apiVersion: networking.istio.io/v1
+kind: DestinationRule
+metadata: {name: board-app, namespace: board}
+spec:
+  host: board-app
+  trafficPolicy:
+    loadBalancer: {simple: LEAST_REQUEST}
+    connectionPool: {http: {http1MaxPendingRequests: 100}}
+    outlierDetection: {consecutive5xxErrors: 5, interval: 10s, baseEjectionTime: 30s}
+---
+# 3) 앱 -> 다른 클러스터의 Vitess(vtgate). 메시 밖 TCP 서비스 등록
+apiVersion: networking.istio.io/v1
+kind: ServiceEntry
+metadata: {name: vitess-vtgate, namespace: board}
+spec:
+  hosts: [vtgate.db-cluster.external]
+  addresses: [172.18.255.200/32]
+  location: MESH_EXTERNAL
+  resolution: NONE
+  ports: [{number: 3306, name: tcp-mysql, protocol: TCP}]
+---
+# 4) 메시 내부 mTLS (PERMISSIVE: 사이드카 없는 클라이언트도 허용. STRICT 로 바꿔 실습 가능)
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata: {name: default, namespace: board}
+spec:
+  mtls: {mode: PERMISSIVE}
